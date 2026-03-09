@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BPM Finder</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 700px;
+            width: 100%;
+            padding: 60px 20px 40px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, #1db954, #1ed760);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #888;
+            margin-bottom: 40px;
+            font-size: 1.1rem;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 40px;
+        }
+
+        .search-box input {
+            flex: 1;
+            padding: 14px 20px;
+            border-radius: 50px;
+            border: 2px solid #222;
+            background: #141414;
+            color: #fff;
+            font-size: 1rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .search-box input:focus {
+            border-color: #1db954;
+        }
+
+        .search-box button {
+            padding: 14px 28px;
+            border-radius: 50px;
+            border: none;
+            background: #1db954;
+            color: #000;
+            font-size: 1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .search-box button:hover { background: #1ed760; }
+        .search-box button:active { transform: scale(0.97); }
+        .search-box button:disabled { background: #555; cursor: not-allowed; }
+
+        .loading {
+            text-align: center;
+            color: #888;
+            padding: 40px;
+            display: none;
+        }
+
+        .loading.active { display: block; }
+
+        .spinner {
+            width: 36px; height: 36px;
+            border: 3px solid #333;
+            border-top-color: #1db954;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 12px;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .error {
+            text-align: center;
+            color: #ff6b6b;
+            padding: 20px;
+            display: none;
+        }
+
+        .error.active { display: block; }
+
+        .results { display: flex; flex-direction: column; gap: 12px; }
+
+        .track-card {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: #161616;
+            border: 1px solid #222;
+            border-radius: 16px;
+            padding: 16px;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .track-card:hover {
+            border-color: #1db954;
+            background: #1a1a1a;
+        }
+
+        .track-card img {
+            width: 64px; height: 64px;
+            border-radius: 8px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .track-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .track-name {
+            font-weight: 600;
+            font-size: 1.05rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .track-artist {
+            color: #999;
+            font-size: 0.9rem;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .track-album {
+            color: #666;
+            font-size: 0.8rem;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .bpm-badge {
+            flex-shrink: 0;
+            text-align: center;
+            min-width: 80px;
+        }
+
+        .bpm-number {
+            font-size: 2rem;
+            font-weight: 800;
+            color: #1db954;
+            line-height: 1;
+        }
+
+        .bpm-label {
+            font-size: 0.7rem;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-top: 4px;
+        }
+
+        .track-stats {
+            display: flex;
+            gap: 12px;
+            margin-top: 6px;
+        }
+
+        .stat {
+            font-size: 0.75rem;
+            color: #666;
+        }
+
+        .stat span {
+            color: #aaa;
+        }
+
+        @media (max-width: 500px) {
+            h1 { font-size: 1.8rem; }
+            .search-box { flex-direction: column; }
+            .search-box button { width: 100%; }
+            .bpm-number { font-size: 1.6rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>BPM Finder</h1>
+        <p class="subtitle">Search any song and discover its tempo</p>
+        <p style="text-align:center;margin-bottom:20px">
+            <a href="/collection" style="color:#1db954;text-decoration:none;font-size:0.95rem">My Collection</a>
+            <span style="color:#333;margin:0 8px">|</span>
+            <a href="/add" style="color:#1db954;text-decoration:none;font-size:0.95rem">Add Record</a>
+        </p>
+
+        <form class="search-box" id="searchForm">
+            <input type="text" id="query" placeholder="Search for a song..." autocomplete="off" autofocus>
+            <button type="submit" id="searchBtn">Search</button>
+        </form>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            Searching...
+        </div>
+
+        <div class="error" id="error"></div>
+        <div class="results" id="results"></div>
+    </div>
+
+    <script>
+        const KEY_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+
+        const form = document.getElementById('searchForm');
+        const input = document.getElementById('query');
+        const btn = document.getElementById('searchBtn');
+        const loading = document.getElementById('loading');
+        const error = document.getElementById('error');
+        const results = document.getElementById('results');
+
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const q = input.value.trim();
+            if (!q) return;
+
+            loading.classList.add('active');
+            error.classList.remove('active');
+            results.innerHTML = '';
+            btn.disabled = true;
+
+            try {
+                const res = await fetch(`/search?q=${encodeURIComponent(q)}`);
+                const data = await res.json();
+
+                if (!res.ok) {
+                    throw new Error(data.error || 'Something went wrong');
+                }
+
+                results.innerHTML = data.map(track => `
+                    <div class="track-card">
+                        ${track.image ? `<img src="${track.image}" alt="Album art">` : ''}
+                        <div class="track-info">
+                            <div class="track-name">${escapeHtml(track.name)}</div>
+                            <div class="track-artist">${escapeHtml(track.artist)}</div>
+                            <div class="track-album">${escapeHtml(track.album)}</div>
+                        </div>
+                        <div class="bpm-badge">
+                            <div class="bpm-number">${track.bpm ?? '?'}</div>
+                            <div class="bpm-label">BPM</div>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (err) {
+                error.textContent = err.message;
+                error.classList.add('active');
+            } finally {
+                loading.classList.remove('active');
+                btn.disabled = false;
+            }
+        });
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

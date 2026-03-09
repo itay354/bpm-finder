@@ -1,0 +1,1175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Record - BPM Finder</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/barcode-detector@3.1.0/dist/iife/polyfill.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 32px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #1db954, #1ed760);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-links { display: flex; gap: 16px; }
+        .nav-links a {
+            color: #888;
+            text-decoration: none;
+            font-size: 0.9rem;
+        }
+        .nav-links a:hover { color: #1db954; }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 32px;
+            border-bottom: 2px solid #222;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 0.95rem;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -2px;
+            transition: color 0.2s, border-color 0.2s;
+        }
+
+        .tab:hover { color: #ccc; }
+        .tab.active { color: #1db954; border-bottom-color: #1db954; font-weight: 600; }
+
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        /* Scan area */
+        .scan-section {
+            text-align: center;
+            margin-bottom: 24px;
+        }
+
+        .scan-section p {
+            color: #888;
+            margin-bottom: 16px;
+        }
+
+        #barcode-reader {
+            max-width: 500px;
+            margin: 0 auto 16px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 3px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        #barcode-reader video { border-radius: 12px; }
+
+        #barcode-reader.scanning { border-color: #ff4444; box-shadow: 0 0 20px rgba(255, 68, 68, 0.3); }
+        #barcode-reader.success { border-color: #1db954; box-shadow: 0 0 20px rgba(29, 185, 84, 0.4); }
+
+        .scan-buttons {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .btn {
+            padding: 10px 24px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            background: #161616;
+            color: #ccc;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .btn:hover { border-color: #1db954; }
+
+        .btn-primary {
+            background: #1db954;
+            color: #000;
+            border: none;
+            font-weight: 600;
+        }
+
+        .btn-primary:hover { background: #1ed760; }
+        .btn:disabled, .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .manual-barcode {
+            display: flex;
+            gap: 10px;
+            max-width: 400px;
+            margin: 16px auto;
+        }
+
+        .manual-barcode input {
+            flex: 1;
+            padding: 10px 16px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            background: #141414;
+            color: #fff;
+            font-size: 0.95rem;
+            outline: none;
+        }
+
+        .manual-barcode input:focus { border-color: #1db954; }
+
+        /* Cover upload */
+        .upload-zone {
+            border: 2px dashed #333;
+            border-radius: 16px;
+            padding: 48px 24px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            margin-bottom: 24px;
+        }
+
+        .upload-zone:hover { border-color: #1db954; background: #111; }
+        .upload-zone.dragover { border-color: #1db954; background: #111; }
+
+        .upload-zone p { color: #888; margin-bottom: 8px; }
+        .upload-zone .hint { color: #555; font-size: 0.8rem; }
+
+        .upload-zone input[type="file"] { display: none; }
+
+        .preview-img {
+            max-width: 200px;
+            max-height: 200px;
+            border-radius: 8px;
+            margin: 12px auto;
+            display: none;
+        }
+
+        .ocr-status {
+            color: #888;
+            font-size: 0.85rem;
+            margin: 12px 0;
+        }
+
+        /* Search results */
+        .search-results {
+            margin-top: 24px;
+        }
+
+        .result-card {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            background: #161616;
+            border: 1px solid #222;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        .result-card:hover { border-color: #1db954; background: #1a1a1a; }
+        .result-card.selected { border-color: #1db954; background: #1a2e1a; }
+
+        .result-card img {
+            width: 56px;
+            height: 56px;
+            border-radius: 6px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .result-info { flex: 1; min-width: 0; }
+
+        .result-title {
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .result-meta {
+            color: #888;
+            font-size: 0.85rem;
+            margin-top: 2px;
+        }
+
+        .result-format {
+            color: #666;
+            font-size: 0.8rem;
+            margin-top: 2px;
+        }
+
+        /* Release detail */
+        .release-detail {
+            display: none;
+            background: #131313;
+            border: 1px solid #222;
+            border-radius: 16px;
+            padding: 24px;
+            margin-top: 24px;
+        }
+
+        .release-detail.active { display: block; }
+
+        .release-header {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+            align-items: flex-start;
+        }
+
+        .release-header img {
+            width: 120px;
+            height: 120px;
+            border-radius: 10px;
+            object-fit: cover;
+        }
+
+        .release-header .info h2 {
+            font-size: 1.3rem;
+            margin-bottom: 4px;
+        }
+
+        .release-header .info p {
+            color: #888;
+            font-size: 0.9rem;
+        }
+
+        .track-list {
+            margin-top: 16px;
+        }
+
+        .track-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #1a1a1a;
+            font-size: 0.9rem;
+        }
+
+        .track-item .pos { color: #555; min-width: 32px; }
+        .track-item .name { flex: 1; color: #ccc; }
+        .track-item .dur { color: #555; font-size: 0.8rem; margin-left: 12px; }
+
+        .track-item .bpm {
+            font-weight: 800;
+            color: #1db954;
+            font-size: 1.1rem;
+            min-width: 70px;
+            text-align: right;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 6px;
+        }
+
+        .track-item .bpm.none { color: #444; font-size: 0.8rem; font-weight: 400; }
+
+        .fetch-track-btn {
+            padding: 2px 8px;
+            border-radius: 4px;
+            border: 1px solid #333;
+            background: #1a1a1a;
+            color: #888;
+            font-size: 0.7rem;
+            cursor: pointer;
+            transition: border-color 0.2s, color 0.2s;
+        }
+
+        .fetch-track-btn:hover { border-color: #1db954; color: #1db954; }
+
+        .add-actions {
+            margin-top: 20px;
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+        }
+
+        .spinner-small {
+            display: inline-block;
+            width: 14px; height: 14px;
+            border: 2px solid #333;
+            border-top-color: #1db954;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .status-msg {
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-top: 16px;
+            font-size: 0.9rem;
+            display: none;
+        }
+
+        .status-msg.success { display: block; background: #1a2e1a; color: #1db954; border: 1px solid #1db954; }
+        .status-msg.error { display: block; background: #2e1a1a; color: #ff6b6b; border: 1px solid #ff6b6b; }
+
+        @media (max-width: 500px) {
+            .release-header { flex-direction: column; align-items: center; text-align: center; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Add Record</h1>
+            <nav class="nav-links">
+                <a href="/">Search</a>
+                <a href="/collection">Collection</a>
+            </nav>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('barcode')">Scan Barcode</button>
+            <button class="tab" onclick="switchTab('catno')">Cat Number</button>
+            <button class="tab" onclick="switchTab('cover')">Upload Cover</button>
+            <button class="tab" onclick="switchTab('manual')">Manual Search</button>
+        </div>
+
+        <!-- Barcode Tab -->
+        <div class="tab-content active" id="tab-barcode">
+            <div class="scan-section">
+                <p>Scan the barcode on your record sleeve</p>
+                <div style="margin-bottom:12px;text-align:center">
+                    <label style="color:#888;font-size:0.85rem;margin-right:8px">Camera:</label>
+                    <select id="cameraSelect" style="padding:6px 12px;border-radius:6px;border:1px solid #333;background:#161616;color:#ccc;font-size:0.85rem">
+                        <option value="">Loading cameras...</option>
+                    </select>
+                    <button class="btn" onclick="refreshCameras()" style="padding:6px 12px;margin-left:4px;font-size:0.8rem">Refresh</button>
+                </div>
+                <div class="scan-buttons">
+                    <button class="btn" id="startCameraBtn" onclick="startCamera()">Open Camera</button>
+                    <button class="btn" id="stopCameraBtn" onclick="stopCamera()" style="display:none">Stop Camera</button>
+                    <label class="btn">
+                        Upload Barcode Image
+                        <input type="file" accept="image/*" onchange="scanBarcodeFile(event)">
+                    </label>
+                </div>
+                <div id="barcode-reader" style="max-width:500px;margin:0 auto 16px;position:relative">
+                    <video id="barcode-video" autoplay playsinline style="width:100%;border-radius:12px;display:none"></video>
+                    <canvas id="barcode-canvas" style="display:none"></canvas>
+                </div>
+                <div class="manual-barcode">
+                    <input type="text" id="manualBarcode" placeholder="Or enter barcode number..." onkeydown="if(event.key==='Enter')searchBarcode()">
+                    <button class="btn-primary btn" onclick="searchBarcode()">Search</button>
+                </div>
+            </div>
+            <div id="barcode-status" class="ocr-status"></div>
+            <div class="search-results" id="barcode-results"></div>
+        </div>
+
+        <!-- Cat Number Tab -->
+        <div class="tab-content" id="tab-catno">
+            <div class="scan-section">
+                <p>Scan or enter the catalog number from the record label</p>
+                <div class="scan-buttons">
+                    <button class="btn" id="startCatnoCameraBtn" onclick="startCatnoCamera()">Open Camera</button>
+                    <button class="btn" id="captureCatnoBtn" onclick="captureCatnoPhoto()" style="display:none">Capture Photo</button>
+                    <button class="btn" id="stopCatnoCameraBtn" onclick="stopCatnoCamera()" style="display:none">Stop Camera</button>
+                    <label class="btn">
+                        Upload Label Image
+                        <input type="file" accept="image/*" onchange="scanCatnoFile(event)">
+                    </label>
+                </div>
+                <div id="catno-camera-wrap" style="max-width:500px;margin:0 auto 16px;position:relative">
+                    <video id="catno-video" autoplay playsinline style="width:100%;border-radius:12px;display:none"></video>
+                    <canvas id="catno-canvas" style="display:none"></canvas>
+                    <div id="catno-live-detections" style="display:none;margin-top:8px;background:#161616;border:1px solid #333;border-radius:10px;padding:12px;max-height:200px;overflow-y:auto">
+                        <div style="color:#888;font-size:0.8rem;margin-bottom:8px">Live detections — click to use:</div>
+                        <div id="catno-live-list" style="display:flex;flex-direction:column;gap:6px"></div>
+                    </div>
+                    <img id="catno-preview" class="preview-img">
+                </div>
+                <div class="manual-barcode">
+                    <input type="text" id="manualCatno" placeholder="Or type catalog number (e.g. CAT-001)..." onkeydown="if(event.key==='Enter')searchCatno()">
+                    <button class="btn-primary btn" onclick="searchCatno()">Search</button>
+                </div>
+            </div>
+            <div id="catno-status" class="ocr-status"></div>
+            <div class="search-results" id="catno-results"></div>
+        </div>
+
+        <!-- Cover Tab -->
+        <div class="tab-content" id="tab-cover">
+            <div class="upload-zone" id="coverDropZone" onclick="document.getElementById('coverInput').click()">
+                <p>Drop album cover image here or click to upload</p>
+                <span class="hint">The image will be scanned for text to identify the record</span>
+                <input type="file" id="coverInput" accept="image/*" onchange="handleCoverUpload(event)">
+                <img class="preview-img" id="coverPreview">
+            </div>
+            <div id="ocr-status" class="ocr-status"></div>
+            <div class="search-results" id="cover-results"></div>
+        </div>
+
+        <!-- Manual Search Tab -->
+        <div class="tab-content" id="tab-manual">
+            <div class="manual-barcode" style="max-width:100%">
+                <input type="text" id="manualQuery" placeholder="Search by artist, album title..." style="flex:1" onkeydown="if(event.key==='Enter')manualSearch()">
+                <button class="btn-primary btn" onclick="manualSearch()">Search</button>
+            </div>
+            <div class="search-results" id="manual-results"></div>
+        </div>
+
+        <!-- Release Detail -->
+        <div class="release-detail" id="releaseDetail">
+            <div class="release-header">
+                <img id="releaseImg" src="" alt="">
+                <div class="info">
+                    <h2 id="releaseTitle"></h2>
+                    <p id="releaseArtist"></p>
+                    <p id="releaseMeta"></p>
+                </div>
+            </div>
+            <div class="track-list" id="trackList"></div>
+            <div class="add-actions">
+                <button class="btn" onclick="fetchReleaseBpms()">Fetch BPMs</button>
+                <button class="btn-primary btn" id="addBtn" onclick="addToCollection()">Add to Collection</button>
+            </div>
+            <div class="status-msg" id="statusMsg"></div>
+        </div>
+    </div>
+
+    <script>
+        let barcodeStream = null;
+        let barcodeDetector = null;
+        let barcodeScanInterval = null;
+        let availableCameras = [];
+
+        // Enumerate cameras on page load
+        async function refreshCameras() {
+            const select = document.getElementById('cameraSelect');
+            try {
+                await navigator.mediaDevices.getUserMedia({ video: true }).then(s => s.getTracks().forEach(t => t.stop()));
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                availableCameras = devices.filter(d => d.kind === 'videoinput');
+
+                select.innerHTML = '';
+                if (availableCameras.length === 0) {
+                    select.innerHTML = '<option value="">No cameras found</option>';
+                    return;
+                }
+
+                availableCameras.forEach((cam, i) => {
+                    const opt = document.createElement('option');
+                    opt.value = cam.deviceId;
+                    opt.textContent = cam.label || `Camera ${i + 1}`;
+                    select.appendChild(opt);
+                });
+
+                select.selectedIndex = availableCameras.length - 1;
+            } catch (err) {
+                select.innerHTML = `<option value="">Camera access denied</option>`;
+            }
+        }
+
+        refreshCameras();
+        let selectedRelease = null;
+
+        // --- Tab switching ---
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+            document.querySelector(`.tab-content#tab-${tab}`).classList.add('active');
+            event.target.classList.add('active');
+            document.getElementById('releaseDetail').classList.remove('active');
+        }
+
+        // --- Barcode scanning (native BarcodeDetector API) ---
+        async function startCamera() {
+            if (!('BarcodeDetector' in window)) {
+                document.getElementById('barcode-status').textContent = 'BarcodeDetector not available yet. Please wait a moment and try again, or enter the barcode manually.';
+                return;
+            }
+
+            const video = document.getElementById('barcode-video');
+            const reader = document.getElementById('barcode-reader');
+            document.getElementById('startCameraBtn').style.display = 'none';
+            document.getElementById('stopCameraBtn').style.display = '';
+
+            try {
+                barcodeDetector = new BarcodeDetector({
+                    formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf']
+                });
+
+                const selectedCameraId = document.getElementById('cameraSelect').value;
+                const videoConstraints = selectedCameraId
+                    ? { deviceId: { exact: selectedCameraId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+                    : { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } };
+
+                barcodeStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints });
+                video.srcObject = barcodeStream;
+                video.style.display = 'block';
+                reader.classList.add('scanning');
+
+                // Try autofocus/torch
+                try {
+                    const track = barcodeStream.getVideoTracks()[0];
+                    const caps = track.getCapabilities();
+                    const advanced = {};
+                    if (caps.focusMode && caps.focusMode.includes('continuous')) advanced.focusMode = 'continuous';
+                    if (caps.torch) advanced.torch = true;
+                    if (caps.zoom) advanced.zoom = Math.min(caps.zoom.max, 2.0);
+                    if (Object.keys(advanced).length > 0) await track.applyConstraints({ advanced: [advanced] });
+                } catch (e) { /* not supported */ }
+
+                // Scan frames continuously
+                barcodeScanInterval = setInterval(async () => {
+                    if (video.readyState < video.HAVE_ENOUGH_DATA) return;
+                    try {
+                        const barcodes = await barcodeDetector.detect(video);
+                        if (barcodes.length > 0) {
+                            onBarcodeDetected(barcodes[0].rawValue);
+                        }
+                    } catch (e) { /* detect error, keep scanning */ }
+                }, 150);
+
+            } catch (err) {
+                document.getElementById('barcode-status').textContent = 'Camera error: ' + err.message;
+                stopCamera();
+            }
+        }
+
+        function stopCamera() {
+            if (barcodeScanInterval) {
+                clearInterval(barcodeScanInterval);
+                barcodeScanInterval = null;
+            }
+            if (barcodeStream) {
+                barcodeStream.getTracks().forEach(t => t.stop());
+                barcodeStream = null;
+            }
+            const video = document.getElementById('barcode-video');
+            video.style.display = 'none';
+            video.srcObject = null;
+            document.getElementById('startCameraBtn').style.display = '';
+            document.getElementById('stopCameraBtn').style.display = 'none';
+            const reader = document.getElementById('barcode-reader');
+            if (!reader.classList.contains('success')) {
+                reader.classList.remove('scanning');
+            }
+        }
+
+        function onBarcodeDetected(decodedText) {
+            const reader = document.getElementById('barcode-reader');
+            reader.classList.remove('scanning');
+            reader.classList.add('success');
+            document.getElementById('manualBarcode').value = decodedText;
+            document.getElementById('barcode-status').textContent = 'Barcode detected: ' + decodedText;
+            stopCamera();
+            searchByBarcode(decodedText);
+        }
+
+        async function scanBarcodeFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            if (!('BarcodeDetector' in window)) {
+                document.getElementById('barcode-status').textContent = 'BarcodeDetector not available yet. Please wait a moment and try again, or enter the barcode manually.';
+                return;
+            }
+
+            document.getElementById('barcode-status').textContent = 'Scanning image...';
+
+            try {
+                const img = new Image();
+                img.src = URL.createObjectURL(file);
+                await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
+
+                const detector = new BarcodeDetector({
+                    formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf']
+                });
+                const barcodes = await detector.detect(img);
+                URL.revokeObjectURL(img.src);
+
+                if (barcodes.length > 0) {
+                    const result = barcodes[0].rawValue;
+                    document.getElementById('manualBarcode').value = result;
+                    document.getElementById('barcode-status').textContent = 'Barcode detected: ' + result;
+                    searchByBarcode(result);
+                } else {
+                    document.getElementById('barcode-status').textContent = 'Could not detect barcode in image. Try entering it manually.';
+                }
+            } catch (err) {
+                document.getElementById('barcode-status').textContent = 'Scan error: ' + err.message + '. Try entering it manually.';
+            }
+        }
+
+        function searchBarcode() {
+            const code = document.getElementById('manualBarcode').value.trim();
+            if (code) searchByBarcode(code);
+        }
+
+        async function searchByBarcode(barcode) {
+            document.getElementById('barcode-results').innerHTML = '<span class="spinner-small"></span> Searching Discogs...';
+
+            try {
+                const res = await fetch(`/api/discogs/search?barcode=${encodeURIComponent(barcode)}`);
+                const data = await res.json();
+                renderSearchResults(data.results || [], 'barcode-results');
+            } catch (err) {
+                document.getElementById('barcode-results').innerHTML = `<p style="color:#ff6b6b">${err.message}</p>`;
+            }
+        }
+
+        // --- Cat Number scanning ---
+        let catnoStream = null;
+        let catnoScanInterval = null;
+        let catnoOcrRunning = false;
+        let catnoLiveDetections = new Set();
+
+        async function startCatnoCamera() {
+            const video = document.getElementById('catno-video');
+            document.getElementById('startCatnoCameraBtn').style.display = 'none';
+            document.getElementById('captureCatnoBtn').style.display = '';
+            document.getElementById('stopCatnoCameraBtn').style.display = '';
+
+            // Reset live detections
+            catnoLiveDetections.clear();
+            const liveList = document.getElementById('catno-live-list');
+            liveList.innerHTML = '';
+            document.getElementById('catno-live-detections').style.display = 'none';
+            document.getElementById('catno-status').textContent = 'Scanning... point camera at text or barcode';
+
+            try {
+                const selectedCameraId = document.getElementById('cameraSelect').value;
+                const videoConfig = selectedCameraId
+                    ? { deviceId: { exact: selectedCameraId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
+                    : { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } };
+                catnoStream = await navigator.mediaDevices.getUserMedia({
+                    video: videoConfig
+                });
+                video.srcObject = catnoStream;
+                video.style.display = 'block';
+
+                // Continuous scanning: barcodes + OCR
+                const canvas = document.getElementById('catno-canvas');
+                let barcodeDetectorInstance = null;
+                if ('BarcodeDetector' in window) {
+                    barcodeDetectorInstance = new BarcodeDetector({
+                        formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf']
+                    });
+                }
+
+                catnoScanInterval = setInterval(async () => {
+                    if (video.readyState < video.HAVE_ENOUGH_DATA) return;
+
+                    // Barcode detection (fast) — auto-search immediately
+                    if (barcodeDetectorInstance) {
+                        try {
+                            const barcodes = await barcodeDetectorInstance.detect(video);
+                            if (barcodes.length > 0) {
+                                const code = barcodes[0].rawValue;
+                                document.getElementById('catno-status').textContent = 'Barcode detected: ' + code;
+                                stopCatnoCamera();
+                                searchByBarcode(code);
+                                return;
+                            }
+                        } catch (e) { /* keep scanning */ }
+                    }
+
+                    // OCR (slower, run one at a time)
+                    if (!catnoOcrRunning) {
+                        catnoOcrRunning = true;
+                        try {
+                            canvas.width = video.videoWidth;
+                            canvas.height = video.videoHeight;
+                            canvas.getContext('2d').drawImage(video, 0, 0);
+                            const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                            const result = await Tesseract.recognize(dataUrl, 'eng');
+                            const text = result.data.text.trim();
+                            if (text) {
+                                const lines = text.split(/[\n\r]+/).map(l => l.trim()).filter(l => l.length > 1);
+                                // Show catalog-number-like patterns and short lines
+                                const catnoPattern = /[A-Z]{1,10}[\s\-\.]*\d{2,6}[A-Z]?/gi;
+                                for (const line of lines) {
+                                    const matches = line.match(catnoPattern);
+                                    if (matches) {
+                                        for (const m of matches) addCatnoLiveDetection(m.trim(), 'text');
+                                    }
+                                }
+                                // Also show short lines with digits
+                                for (const line of lines) {
+                                    if (line.length < 25 && /\d/.test(line)) {
+                                        addCatnoLiveDetection(line, 'text');
+                                    }
+                                }
+                            }
+                        } catch (e) { /* OCR error, continue */ }
+                        catnoOcrRunning = false;
+                    }
+                }, 500);
+
+            } catch (err) {
+                document.getElementById('catno-status').textContent = 'Camera error: ' + err.message;
+                stopCatnoCamera();
+            }
+        }
+
+        function addCatnoLiveDetection(value, type) {
+            if (catnoLiveDetections.has(value)) return;
+            catnoLiveDetections.add(value);
+
+            const container = document.getElementById('catno-live-detections');
+            const list = document.getElementById('catno-live-list');
+            container.style.display = 'block';
+
+            const btn = document.createElement('button');
+            btn.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;border:1px solid #333;background:#1a1a1a;color:#ccc;font-size:0.9rem;cursor:pointer;text-align:left;transition:border-color 0.2s,background 0.2s;width:100%';
+            btn.innerHTML = `<span style="flex:1;font-weight:600;color:#fff">${escapeHtml(value)}</span><span style="color:#1db954;font-size:0.8rem">Use →</span>`;
+            btn.onmouseover = () => { btn.style.borderColor = '#1db954'; btn.style.background = '#1a2e1a'; };
+            btn.onmouseout = () => { btn.style.borderColor = '#333'; btn.style.background = '#1a1a1a'; };
+            btn.onclick = () => {
+                stopCatnoCamera();
+                document.getElementById('manualCatno').value = value;
+                document.getElementById('catno-status').textContent = `Selected: "${value}" — Searching Discogs...`;
+                searchByCatno(value);
+            };
+
+            // Insert newest at top
+            list.insertBefore(btn, list.firstChild);
+        }
+
+        function stopCatnoCamera() {
+            if (catnoScanInterval) {
+                clearInterval(catnoScanInterval);
+                catnoScanInterval = null;
+            }
+            catnoOcrRunning = false;
+            if (catnoStream) {
+                catnoStream.getTracks().forEach(t => t.stop());
+                catnoStream = null;
+            }
+            const video = document.getElementById('catno-video');
+            video.style.display = 'none';
+            video.srcObject = null;
+            document.getElementById('startCatnoCameraBtn').style.display = '';
+            document.getElementById('captureCatnoBtn').style.display = 'none';
+            document.getElementById('stopCatnoCameraBtn').style.display = 'none';
+        }
+
+        async function captureCatnoPhoto() {
+            const video = document.getElementById('catno-video');
+            const canvas = document.getElementById('catno-canvas');
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+
+            stopCatnoCamera();
+
+            // Show preview
+            const preview = document.getElementById('catno-preview');
+            preview.src = canvas.toDataURL('image/png');
+            preview.style.display = 'block';
+
+            // Try barcode detection first, then OCR
+            await tryBarcodeAndOcrForCatno(canvas.toDataURL('image/png'));
+        }
+
+        async function scanCatnoFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const preview = document.getElementById('catno-preview');
+            preview.src = URL.createObjectURL(file);
+            preview.style.display = 'block';
+
+            await tryBarcodeAndOcrForCatno(file);
+        }
+
+        async function tryBarcodeAndOcrForCatno(source) {
+            // Try barcode detection first
+            if ('BarcodeDetector' in window) {
+                try {
+                    const img = new Image();
+                    const srcUrl = source instanceof File ? URL.createObjectURL(source) : source;
+                    img.src = srcUrl;
+                    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
+
+                    const detector = new BarcodeDetector({
+                        formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf']
+                    });
+                    const barcodes = await detector.detect(img);
+                    if (source instanceof File) URL.revokeObjectURL(srcUrl);
+
+                    if (barcodes.length > 0) {
+                        const code = barcodes[0].rawValue;
+                        document.getElementById('catno-status').textContent = 'Barcode detected: ' + code;
+                        searchByBarcode(code);
+                        return;
+                    }
+                } catch (e) { /* barcode detection failed, fall through to OCR */ }
+            }
+            // Fall back to OCR
+            await ocrForCatno(source);
+        }
+
+        async function ocrForCatno(source) {
+            const status = document.getElementById('catno-status');
+            status.innerHTML = '<span class="spinner-small"></span> Scanning text from image...';
+
+            try {
+                const result = await Tesseract.recognize(source, 'eng', {
+                    logger: m => {
+                        if (m.status === 'recognizing text') {
+                            const pct = Math.round((m.progress || 0) * 100);
+                            status.innerHTML = `<span class="spinner-small"></span> Recognizing text... ${pct}%`;
+                        }
+                    }
+                });
+
+                const text = result.data.text.trim();
+                if (!text) {
+                    status.textContent = 'No text detected. Try entering the catalog number manually.';
+                    return;
+                }
+
+                // Extract potential catalog numbers: alphanumeric with dashes/dots/spaces
+                const lines = text.split(/[\n\r]+/).map(l => l.trim()).filter(l => l.length > 1);
+                // Catalog numbers often look like: ABC-123, ABC 123, 12345, etc.
+                const catnoPattern = /[A-Z]{1,10}[\s\-\.]*\d{2,6}[A-Z]?/gi;
+                const candidates = [];
+                for (const line of lines) {
+                    const matches = line.match(catnoPattern);
+                    if (matches) candidates.push(...matches);
+                }
+
+                let detected;
+                if (candidates.length > 0) {
+                    detected = candidates[0].trim();
+                } else {
+                    // Fall back to first short line that looks like a catalog number
+                    detected = lines.find(l => l.length < 20 && /\d/.test(l)) || lines[0];
+                }
+
+                document.getElementById('manualCatno').value = detected;
+                status.textContent = `Detected: "${detected}" — Searching Discogs...`;
+                searchByCatno(detected);
+            } catch (err) {
+                status.textContent = 'OCR error: ' + err.message;
+            }
+        }
+
+        function searchCatno() {
+            const catno = document.getElementById('manualCatno').value.trim();
+            if (catno) searchByCatno(catno);
+        }
+
+        async function searchByCatno(catno) {
+            document.getElementById('catno-results').innerHTML = '<span class="spinner-small"></span> Searching Discogs...';
+
+            try {
+                const res = await fetch(`/api/discogs/search?catno=${encodeURIComponent(catno)}`);
+                const data = await res.json();
+                renderSearchResults(data.results || [], 'catno-results');
+            } catch (err) {
+                document.getElementById('catno-results').innerHTML = `<p style="color:#ff6b6b">${err.message}</p>`;
+            }
+        }
+
+        // --- Cover image OCR ---
+        function handleCoverUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            processCoverFile(file);
+        }
+
+        // Drag and drop
+        const dropZone = document.getElementById('coverDropZone');
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            const file = e.dataTransfer.files[0];
+            if (file) processCoverFile(file);
+        });
+
+        async function processCoverFile(file) {
+            const preview = document.getElementById('coverPreview');
+            const status = document.getElementById('ocr-status');
+
+            // Show preview
+            const url = URL.createObjectURL(file);
+            preview.src = url;
+            preview.style.display = 'block';
+
+            // Try barcode detection first
+            if ('BarcodeDetector' in window) {
+                try {
+                    status.innerHTML = '<span class="spinner-small"></span> Scanning for barcode...';
+                    const img = new Image();
+                    img.src = url;
+                    await new Promise((resolve, reject) => { img.onload = resolve; img.onerror = reject; });
+
+                    const detector = new BarcodeDetector({
+                        formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf']
+                    });
+                    const barcodes = await detector.detect(img);
+
+                    if (barcodes.length > 0) {
+                        const code = barcodes[0].rawValue;
+                        status.textContent = 'Barcode detected: ' + code + ' — Searching Discogs...';
+                        searchByBarcode(code);
+                        return;
+                    }
+                } catch (e) { /* barcode detection failed, fall through to OCR */ }
+            }
+
+            status.innerHTML = '<span class="spinner-small"></span> Scanning text from image...';
+
+            try {
+                const result = await Tesseract.recognize(file, 'eng', {
+                    logger: m => {
+                        if (m.status === 'recognizing text') {
+                            const pct = Math.round((m.progress || 0) * 100);
+                            status.innerHTML = `<span class="spinner-small"></span> Recognizing text... ${pct}%`;
+                        }
+                    }
+                });
+
+                const text = result.data.text.trim();
+                if (!text) {
+                    status.textContent = 'No text detected. Try the Manual Search tab.';
+                    return;
+                }
+
+                // Clean up OCR text: take most prominent words
+                const words = text.split(/[\n\r]+/).map(l => l.trim()).filter(l => l.length > 1);
+                const query = words.slice(0, 3).join(' ');
+                status.textContent = `Detected: "${query}" — Searching Discogs...`;
+
+                const res = await fetch(`/api/discogs/search?q=${encodeURIComponent(query)}`);
+                const data = await res.json();
+                renderSearchResults(data.results || [], 'cover-results');
+
+                if (!data.results || data.results.length === 0) {
+                    status.textContent += ' No results found. Try Manual Search.';
+                }
+            } catch (err) {
+                status.textContent = 'OCR error: ' + err.message;
+            }
+        }
+
+        // --- Manual search ---
+        async function manualSearch() {
+            const query = document.getElementById('manualQuery').value.trim();
+            if (!query) return;
+
+            document.getElementById('manual-results').innerHTML = '<span class="spinner-small"></span> Searching...';
+
+            try {
+                const res = await fetch(`/api/discogs/search?q=${encodeURIComponent(query)}`);
+                const data = await res.json();
+                renderSearchResults(data.results || [], 'manual-results');
+            } catch (err) {
+                document.getElementById('manual-results').innerHTML = `<p style="color:#ff6b6b">${err.message}</p>`;
+            }
+        }
+
+        // --- Render search results ---
+        function renderSearchResults(results, containerId) {
+            const container = document.getElementById(containerId);
+
+            if (results.length === 0) {
+                container.innerHTML = '<p style="color:#888;text-align:center">No results found</p>';
+                return;
+            }
+
+            container.innerHTML = results.map(r => `
+                <div class="result-card" onclick="selectRelease(${r.id})">
+                    ${r.thumb ? `<img src="${r.thumb}" alt="">` : ''}
+                    <div class="result-info">
+                        <div class="result-title">${escapeHtml(r.title)}</div>
+                        <div class="result-meta">${r.year || ''} ${r.country ? '- ' + r.country : ''} ${r.label ? '- ' + r.label : ''}</div>
+                        <div class="result-format">${escapeHtml(r.format)}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // --- Select and show release detail ---
+        async function selectRelease(releaseId) {
+            const detail = document.getElementById('releaseDetail');
+            detail.classList.add('active');
+            document.getElementById('trackList').innerHTML = '<span class="spinner-small"></span> Loading tracks...';
+            document.getElementById('statusMsg').className = 'status-msg';
+
+            try {
+                const res = await fetch(`/api/discogs/release/${releaseId}`);
+                selectedRelease = await res.json();
+
+                document.getElementById('releaseImg').src = selectedRelease.thumb || '';
+                document.getElementById('releaseTitle').textContent = selectedRelease.title;
+                document.getElementById('releaseArtist').textContent = selectedRelease.artist;
+                document.getElementById('releaseMeta').textContent =
+                    `${selectedRelease.year || ''} - ${selectedRelease.formats} - ${selectedRelease.genres.join(', ')}`;
+
+                renderTrackList();
+                detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } catch (err) {
+                document.getElementById('trackList').innerHTML = `<p style="color:#ff6b6b">${err.message}</p>`;
+            }
+        }
+
+        function renderTrackList() {
+            if (!selectedRelease || !selectedRelease.tracks) return;
+
+            document.getElementById('trackList').innerHTML = selectedRelease.tracks.map((t, i) => `
+                <div class="track-item">
+                    <span class="pos">${escapeHtml(t.position)}</span>
+                    <span class="name">${escapeHtml(t.title)}</span>
+                    <span class="dur">${t.duration || ''}</span>
+                    <span class="bpm ${t.bpm != null ? '' : 'none'}" id="add-track-bpm-${i}">
+                        ${t.bpm != null ? t.bpm : `<button class="fetch-track-btn" onclick="event.stopPropagation(); fetchSingleTrackBpm(${i})">fetch</button>`}
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        async function fetchSingleTrackBpm(trackIdx) {
+            if (!selectedRelease || !selectedRelease.tracks) return;
+            const t = selectedRelease.tracks[trackIdx];
+            const el = document.getElementById(`add-track-bpm-${trackIdx}`);
+            el.className = 'bpm';
+            el.innerHTML = '<span class="spinner-small"></span>';
+
+            try {
+                const artist = t.artist || selectedRelease.artist || '';
+                const title = t.title || '';
+                console.log('Fetching BPM for:', artist, '-', title);
+                const res = await fetch(`/api/bpm?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`);
+                const data = await res.json();
+                console.log('BPM result:', data);
+                t.bpm = data.bpm;
+
+                if (data.bpm != null) {
+                    el.className = 'bpm';
+                    el.style.color = '#1db954';
+                    el.style.fontWeight = '800';
+                    el.textContent = data.bpm;
+                } else {
+                    el.className = 'bpm none';
+                    el.textContent = 'N/A';
+                }
+            } catch (err) {
+                console.error('Fetch error:', err);
+                el.className = 'bpm none';
+                el.textContent = 'err';
+            }
+        }
+
+        async function fetchReleaseBpms() {
+            if (!selectedRelease || !selectedRelease.tracks) return;
+
+            // Show spinners on all unfetched tracks
+            selectedRelease.tracks.forEach((t, i) => {
+                if (t.bpm == null) {
+                    const el = document.getElementById(`add-track-bpm-${i}`);
+                    if (el) el.innerHTML = '<span class="spinner-small"></span>';
+                }
+            });
+
+            const payload = selectedRelease.tracks.map((t, i) => ({
+                release_id: selectedRelease.id,
+                track_idx: i,
+                artist: t.artist || selectedRelease.artist,
+                title: t.title,
+            }));
+
+            try {
+                const res = await fetch('/api/bpm/batch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const results = await res.json();
+
+                for (const r of results) {
+                    if (r.track_idx < selectedRelease.tracks.length) {
+                        selectedRelease.tracks[r.track_idx].bpm = r.bpm;
+                    }
+                }
+
+                renderTrackList();
+            } catch (err) {
+                console.error('BPM fetch error:', err);
+            }
+        }
+
+        async function addToCollection() {
+            if (!selectedRelease) return;
+
+            const btn = document.getElementById('addBtn');
+            const msg = document.getElementById('statusMsg');
+            btn.disabled = true;
+            btn.textContent = 'Adding...';
+
+            try {
+                const res = await fetch('/api/discogs/collection/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ release_id: selectedRelease.id }),
+                });
+
+                if (res.ok) {
+                    msg.className = 'status-msg success';
+                    msg.textContent = `"${selectedRelease.title}" added to your Discogs collection!`;
+                    btn.textContent = 'Added!';
+                } else {
+                    const data = await res.json();
+                    msg.className = 'status-msg error';
+                    msg.textContent = data.error || 'Failed to add';
+                    btn.disabled = false;
+                    btn.textContent = 'Add to Collection';
+                }
+            } catch (err) {
+                msg.className = 'status-msg error';
+                msg.textContent = err.message;
+                btn.disabled = false;
+                btn.textContent = 'Add to Collection';
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text || '';
+            return div.innerHTML;
+        }
+    </script>
+</body>
+</html>

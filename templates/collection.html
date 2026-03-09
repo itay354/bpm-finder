@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Collection - BPM Finder</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #0a0a0a;
+            color: #e0e0e0;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 40px 20px;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 32px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #1db954, #1ed760);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .nav-links a {
+            color: #888;
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: color 0.2s;
+        }
+
+        .nav-links a:hover { color: #1db954; }
+
+        .stats { color: #666; font-size: 0.9rem; margin-bottom: 24px; }
+        .stats span { color: #1db954; font-weight: 600; }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .controls label { color: #888; font-size: 0.85rem; }
+
+        .controls select {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            background: #161616;
+            color: #ccc;
+            font-size: 0.85rem;
+            cursor: pointer;
+        }
+
+        .controls select:hover { border-color: #1db954; }
+
+        .fetch-bpm-btn {
+            padding: 8px 20px;
+            border-radius: 8px;
+            border: none;
+            background: #1db954;
+            color: #000;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-left: auto;
+        }
+
+        .fetch-bpm-btn:hover { background: #1ed760; }
+        .fetch-bpm-btn:disabled { background: #555; cursor: not-allowed; }
+
+        .progress {
+            height: 3px;
+            background: #222;
+            border-radius: 2px;
+            margin-bottom: 24px;
+            overflow: hidden;
+            display: none;
+        }
+
+        .progress.active { display: block; }
+
+        .progress-bar {
+            height: 100%;
+            background: #1db954;
+            border-radius: 2px;
+            transition: width 0.3s;
+            width: 0%;
+        }
+
+        table { width: 100%; border-collapse: collapse; }
+
+        thead th {
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 2px solid #222;
+            color: #888;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            font-weight: 600;
+            cursor: pointer;
+            user-select: none;
+            transition: color 0.2s;
+            white-space: nowrap;
+        }
+
+        thead th:hover { color: #1db954; }
+        thead th.sorted { color: #1db954; }
+        thead th .sort-arrow { font-size: 0.7rem; margin-left: 4px; }
+
+        /* Release row */
+        .release-row {
+            border-bottom: 1px solid #1a1a1a;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .release-row:hover { background: #141414; }
+
+        .release-row td { padding: 10px 12px; vertical-align: middle; }
+
+        .track-cell {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .expand-icon {
+            flex-shrink: 0;
+            width: 20px;
+            color: #555;
+            font-size: 0.8rem;
+            transition: transform 0.2s, color 0.2s;
+        }
+
+        .release-row:hover .expand-icon { color: #1db954; }
+        .expand-icon.open { transform: rotate(90deg); color: #1db954; }
+
+        .track-cell img {
+            width: 48px;
+            height: 48px;
+            border-radius: 6px;
+            object-fit: cover;
+            flex-shrink: 0;
+        }
+
+        .track-cell .info { min-width: 0; }
+
+        .track-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 300px;
+        }
+
+        .track-artist {
+            color: #888;
+            font-size: 0.85rem;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 300px;
+        }
+
+        .format-cell { color: #666; font-size: 0.8rem; }
+        .year-cell { color: #888; font-size: 0.9rem; }
+
+        .bpm-cell {
+            font-weight: 800;
+            font-size: 1.3rem;
+            color: #1db954;
+            min-width: 60px;
+            text-align: center;
+        }
+
+        .bpm-cell.none { color: #444; font-size: 0.85rem; font-weight: 400; }
+
+        /* Track sub-rows */
+        .track-subrow {
+            border-bottom: 1px solid #111;
+            background: #0e0e0e;
+        }
+
+        .track-subrow td {
+            padding: 6px 12px 6px 92px;
+            vertical-align: middle;
+            font-size: 0.88rem;
+        }
+
+        .track-subrow .track-pos {
+            color: #555;
+            font-size: 0.8rem;
+            min-width: 32px;
+            display: inline-block;
+        }
+
+        .track-subrow .track-name {
+            color: #ccc;
+        }
+
+        .track-subrow .track-dur {
+            color: #555;
+            font-size: 0.8rem;
+        }
+
+        .track-subrow .bpm-cell {
+            font-size: 1.1rem;
+        }
+
+        .track-subrow .bpm-cell.none {
+            font-size: 0.8rem;
+        }
+
+        .fetch-track-btn {
+            padding: 2px 8px;
+            border-radius: 4px;
+            border: 1px solid #333;
+            background: #1a1a1a;
+            color: #888;
+            font-size: 0.7rem;
+            cursor: pointer;
+            transition: border-color 0.2s, color 0.2s;
+        }
+
+        .fetch-track-btn:hover { border-color: #1db954; color: #1db954; }
+
+        .spinner-small {
+            display: inline-block;
+            width: 14px; height: 14px;
+            border: 2px solid #333;
+            border-top-color: #1db954;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .loading-page {
+            text-align: center;
+            padding: 60px;
+            color: #888;
+        }
+
+        .pagination {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            margin-top: 32px;
+        }
+
+        .pagination button {
+            padding: 8px 20px;
+            border-radius: 8px;
+            border: 1px solid #333;
+            background: #161616;
+            color: #ccc;
+            cursor: pointer;
+        }
+
+        .pagination button:hover { border-color: #1db954; }
+        .pagination button:disabled { opacity: 0.3; cursor: not-allowed; }
+        .pagination span { color: #888; font-size: 0.9rem; }
+
+        /* Checkboxes */
+        .cb {
+            width: 16px;
+            height: 16px;
+            accent-color: #1db954;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .select-bar {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .select-bar .count {
+            color: #888;
+            font-size: 0.85rem;
+            margin-left: auto;
+        }
+
+        .select-bar button {
+            padding: 6px 14px;
+            border-radius: 6px;
+            border: 1px solid #333;
+            background: #161616;
+            color: #ccc;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .select-bar button:hover { border-color: #1db954; }
+
+        .export-btn {
+            padding: 6px 16px;
+            border-radius: 6px;
+            border: none;
+            background: #1db954;
+            color: #000;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .export-btn:hover { background: #1ed760; }
+        .export-btn:disabled { background: #555; cursor: not-allowed; }
+
+        .export-dropdown {
+            position: relative;
+            display: inline-block;
+        }
+
+        .export-menu {
+            display: none;
+            position: absolute;
+            bottom: 100%;
+            right: 0;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            padding: 4px 0;
+            min-width: 140px;
+            z-index: 10;
+            margin-bottom: 4px;
+        }
+
+        .export-menu.open { display: block; }
+
+        .export-menu button {
+            display: block;
+            width: 100%;
+            padding: 8px 16px;
+            border: none;
+            background: none;
+            color: #ccc;
+            font-size: 0.85rem;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .export-menu button:hover { background: #222; color: #1db954; }
+
+        @media (max-width: 600px) {
+            .track-title, .track-artist { max-width: 160px; }
+            .format-cell { display: none; }
+            td, th { padding: 8px 6px; }
+            .track-subrow td { padding-left: 60px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>My Collection</h1>
+            <nav class="nav-links">
+                <a href="/">Search</a>
+                <a href="/add" style="margin-left:12px">Add Record</a>
+            </nav>
+        </div>
+
+        <div class="stats" id="stats"></div>
+
+        <div class="controls">
+            <label>Per page:</label>
+            <select id="perPageSelect" onchange="changePerPage()">
+                <option value="10">10</option>
+                <option value="20" selected>20</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="0">All</option>
+            </select>
+            <button class="fetch-bpm-btn" id="fetchAllBtn" onclick="fetchAllBpms()">Fetch All BPMs</button>
+        </div>
+
+        <div class="select-bar" id="selectBar" style="display:none">
+            <button onclick="selectAllTracks()">Select All</button>
+            <button onclick="deselectAllTracks()">Deselect All</button>
+            <span class="count" id="selectedCount">0 selected</span>
+            <div class="export-dropdown">
+                <button class="export-btn" onclick="toggleExportMenu()">Export Selected</button>
+                <div class="export-menu" id="exportMenu">
+                    <button onclick="exportAs('csv')">Export as CSV</button>
+                    <button onclick="exportAs('json')">Export as JSON</button>
+                    <button onclick="exportAs('txt')">Export as TXT</button>
+                    <button onclick="exportAs('pdf')">Export as PDF</button>
+                    <hr style="border:none;border-top:1px solid #333;margin:4px 0">
+                    <button onclick="shareVia('email')">Share via Email</button>
+                    <button onclick="shareVia('whatsapp')">Share via WhatsApp</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="progress" id="progress">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <div id="content">
+            <div class="loading-page">
+                <div class="spinner-small" style="width:30px;height:30px;margin:0 auto 12px"></div>
+                <div>Loading collection...</div>
+            </div>
+        </div>
+
+        <div class="pagination" id="pagination" style="display:none">
+            <button id="prevBtn" onclick="changePage(-1)">Previous</button>
+            <span id="pageInfo"></span>
+            <button id="nextBtn" onclick="changePage(1)">Next</button>
+        </div>
+    </div>
+
+    <script>
+        let allItems = [];
+        let expandedReleases = new Set();
+        let selectedTracks = new Set(); // "releaseId:trackIdx"
+        let currentPage = 1;
+        let perPage = 20;
+        let sortField = null;
+        let sortDir = 'asc';
+        let fetchingAll = false;
+
+        async function loadCollection() {
+            try {
+                const res = await fetch('/api/collection/all');
+                if (!res.ok) throw new Error(`Server error: ${res.status}`);
+                const text = await res.text();
+                let data;
+                try { data = JSON.parse(text); } catch { throw new Error('Invalid response from server'); }
+                allItems = data.items;
+
+                document.getElementById('stats').innerHTML =
+                    `<span>${data.total}</span> releases in collection`;
+
+                document.getElementById('selectBar').style.display = 'flex';
+                renderPage();
+            } catch (err) {
+                document.getElementById('content').innerHTML =
+                    `<div class="loading-page" style="color:#ff6b6b">${err.message}</div>`;
+            }
+        }
+
+        function getSortedItems() {
+            if (!sortField) return allItems;
+            return [...allItems].sort((a, b) => {
+                let va, vb;
+
+                if (sortField === 'bpm') {
+                    // Sort by average BPM of tracks
+                    va = getReleaseBpm(a);
+                    vb = getReleaseBpm(b);
+                } else {
+                    va = a[sortField];
+                    vb = b[sortField];
+                }
+
+                if (va == null && vb == null) return 0;
+                if (va == null) return 1;
+                if (vb == null) return -1;
+
+                if (typeof va === 'string') va = va.toLowerCase();
+                if (typeof vb === 'string') vb = vb.toLowerCase();
+
+                let cmp = va < vb ? -1 : va > vb ? 1 : 0;
+                return sortDir === 'asc' ? cmp : -cmp;
+            });
+        }
+
+        function getReleaseBpm(item) {
+            if (!item.tracks || item.tracks.length === 0) return null;
+            const bpms = item.tracks.filter(t => t.bpm != null).map(t => t.bpm);
+            if (bpms.length === 0) return null;
+            return Math.round(bpms.reduce((a, b) => a + b, 0) / bpms.length);
+        }
+
+        function getPageItems() {
+            const sorted = getSortedItems();
+            if (perPage === 0) return sorted;
+            const start = (currentPage - 1) * perPage;
+            return sorted.slice(start, start + perPage);
+        }
+
+        function getTotalPages() {
+            if (perPage === 0) return 1;
+            return Math.max(1, Math.ceil(allItems.length / perPage));
+        }
+
+        function renderPage() {
+            const items = getPageItems();
+            const totalPages = getTotalPages();
+
+            const sortArrow = (field) => {
+                if (sortField !== field) return '';
+                return `<span class="sort-arrow">${sortDir === 'asc' ? '▲' : '▼'}</span>`;
+            };
+            const sc = (field) => sortField === field ? 'sorted' : '';
+
+            let rows = '';
+            for (const item of items) {
+                const isOpen = expandedReleases.has(item.id);
+                const avgBpm = getReleaseBpm(item);
+                const releaseChecked = isReleaseFullySelected(item);
+                const releasePartial = isReleasePartiallySelected(item);
+
+                rows += `
+                    <tr class="release-row">
+                        <td>
+                            <div class="track-cell">
+                                <input type="checkbox" class="cb" ${releaseChecked ? 'checked' : ''} ${releasePartial && !releaseChecked ? 'style="opacity:0.5"' : ''}
+                                    onclick="event.stopPropagation(); toggleReleaseSelection('${item.id}')"
+                                    title="Select all tracks">
+                                <span class="expand-icon ${isOpen ? 'open' : ''}" onclick="toggleRelease('${item.id}')">&#9654;</span>
+                                ${item.thumb ? `<img src="${item.thumb}" alt="" onclick="toggleRelease('${item.id}')">` : ''}
+                                <div class="info" onclick="toggleRelease('${item.id}')" style="cursor:pointer">
+                                    <div class="track-title">${escapeHtml(item.title)}</div>
+                                    <div class="track-artist">${escapeHtml(item.artist)}</div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="format-cell">${escapeHtml(item.formats)}</td>
+                        <td class="year-cell">${item.year || '-'}</td>
+                        <td>
+                            ${avgBpm != null
+                                ? `<span class="bpm-cell">${avgBpm}</span>`
+                                : `<span class="bpm-cell none">${item.tracks ? '-' : '...'}</span>`}
+                        </td>
+                    </tr>`;
+
+                if (isOpen && item.tracks) {
+                    item.tracks.forEach((track, tIdx) => {
+                        const trackBpmId = `col-bpm-${item.id}-${tIdx}`;
+                        const trackKey = `${item.id}:${tIdx}`;
+                        const isChecked = selectedTracks.has(trackKey);
+                        rows += `
+                            <tr class="track-subrow">
+                                <td colspan="3">
+                                    <input type="checkbox" class="cb" ${isChecked ? 'checked' : ''}
+                                        onclick="event.stopPropagation(); toggleTrackSelection('${item.id}', ${tIdx})"
+                                        style="margin-right:8px;vertical-align:middle">
+                                    <span class="track-pos">${escapeHtml(track.position)}</span>
+                                    <span class="track-name">${escapeHtml(track.title)}</span>
+                                    ${track.duration ? `<span class="track-dur"> (${track.duration})</span>` : ''}
+                                </td>
+                                <td>
+                                    <span id="${trackBpmId}" class="bpm-cell ${track.bpm != null ? '' : 'none'}">
+                                        ${track.bpm != null
+                                            ? track.bpm
+                                            : `<button class="fetch-track-btn" onclick="event.stopPropagation(); fetchOneTrackBpm('${item.id}', ${tIdx}, '${trackBpmId}')">fetch</button>`}
+                                    </span>
+                                </td>
+                            </tr>`;
+                    });
+                } else if (isOpen) {
+                    rows += `
+                        <tr class="track-subrow">
+                            <td colspan="4" style="text-align:center;padding:12px">
+                                <span class="spinner-small"></span> Loading tracks...
+                            </td>
+                        </tr>`;
+                }
+            }
+
+            document.getElementById('content').innerHTML = `
+                <table>
+                    <thead>
+                        <tr>
+                            <th class="${sc('title')}" onclick="toggleSort('title')">Release ${sortArrow('title')}</th>
+                            <th class="format-cell ${sc('formats')}" onclick="toggleSort('formats')">Format ${sortArrow('formats')}</th>
+                            <th class="${sc('year')}" onclick="toggleSort('year')">Year ${sortArrow('year')}</th>
+                            <th class="${sc('bpm')}" style="text-align:center" onclick="toggleSort('bpm')">BPM ${sortArrow('bpm')}</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            `;
+
+            const pag = document.getElementById('pagination');
+            if (perPage === 0 || totalPages <= 1) {
+                pag.style.display = 'none';
+            } else {
+                pag.style.display = 'flex';
+                document.getElementById('prevBtn').disabled = currentPage <= 1;
+                document.getElementById('nextBtn').disabled = currentPage >= totalPages;
+                document.getElementById('pageInfo').textContent = `Page ${currentPage} of ${totalPages}`;
+            }
+        }
+
+        async function toggleRelease(releaseId) {
+            if (expandedReleases.has(releaseId)) {
+                expandedReleases.delete(releaseId);
+                renderPage();
+                return;
+            }
+
+            expandedReleases.add(releaseId);
+            const item = allItems.find(i => i.id === releaseId);
+
+            if (item && item.tracks) {
+                renderPage();
+                return;
+            }
+
+            // Show loading state
+            renderPage();
+
+            // Fetch tracks from Discogs
+            try {
+                const res = await fetch(`/api/release/${releaseId}/tracks`);
+                if (res.status === 429) {
+                    // Rate limited — wait and retry
+                    await new Promise(r => setTimeout(r, 2000));
+                    const retry = await fetch(`/api/release/${releaseId}/tracks`);
+                    const data = await retry.json();
+                    item.tracks = data.tracks;
+                } else {
+                    const data = await res.json();
+                    item.tracks = data.tracks;
+                }
+
+                renderPage();
+
+                // Now fetch BPMs for tracks
+                await fetchTrackBpms(item);
+            } catch (err) {
+                console.error('Error fetching tracks:', err);
+            }
+        }
+
+        async function fetchOneTrackBpm(releaseId, trackIdx, elId) {
+            const item = allItems.find(i => i.id === releaseId);
+            if (!item || !item.tracks || !item.tracks[trackIdx]) return;
+
+            const t = item.tracks[trackIdx];
+            const el = document.getElementById(elId);
+            if (el) {
+                el.className = 'bpm-cell';
+                el.innerHTML = '<span class="spinner-small"></span>';
+            }
+
+            try {
+                const artist = t.artist || item.artist || '';
+                const title = t.title || '';
+                const res = await fetch(`/api/bpm?artist=${encodeURIComponent(artist)}&title=${encodeURIComponent(title)}`);
+                const data = await res.json();
+                t.bpm = data.bpm;
+
+                if (el) {
+                    if (data.bpm != null) {
+                        el.className = 'bpm-cell';
+                        el.textContent = data.bpm;
+                    } else {
+                        el.className = 'bpm-cell none';
+                        el.textContent = 'N/A';
+                    }
+                }
+
+                // Save to server cache
+                await fetch('/api/bpm/batch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify([{
+                        release_id: releaseId,
+                        track_idx: trackIdx,
+                        artist: artist,
+                        title: title,
+                    }]),
+                });
+            } catch {
+                if (el) { el.className = 'bpm-cell none'; el.textContent = 'err'; }
+            }
+        }
+
+        async function fetchTrackBpms(item) {
+            if (!item.tracks || item.tracks.length === 0) return;
+
+            const missing = item.tracks
+                .map((t, i) => ({ ...t, track_idx: i, release_id: item.id }))
+                .filter(t => t.bpm == null);
+
+            if (missing.length === 0) return;
+
+            const payload = missing.map(t => ({
+                release_id: t.release_id,
+                track_idx: t.track_idx,
+                artist: t.artist || item.artist,
+                title: t.title,
+            }));
+
+            try {
+                const res = await fetch('/api/bpm/batch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+                const results = await res.json();
+
+                for (const r of results) {
+                    if (r.track_idx < item.tracks.length) {
+                        item.tracks[r.track_idx].bpm = r.bpm;
+                    }
+                }
+
+                renderPage();
+            } catch (err) {
+                console.error('Error fetching BPMs:', err);
+            }
+        }
+
+        function fetchAllBpms() {
+            if (fetchingAll) return;
+            fetchingAll = true;
+
+            const btn = document.getElementById('fetchAllBtn');
+            btn.disabled = true;
+            btn.textContent = 'Starting...';
+
+            const progress = document.getElementById('progress');
+            const bar = document.getElementById('progressBar');
+            progress.classList.add('active');
+
+            const evtSource = new EventSource('/api/fetch-all');
+
+            evtSource.onmessage = (event) => {
+                let data;
+                try {
+                    data = JSON.parse(event.data);
+                } catch {
+                    return; // skip malformed messages
+                }
+
+                if (data.error) {
+                    evtSource.close();
+                    btn.textContent = 'Retry';
+                    btn.disabled = false;
+                    fetchingAll = false;
+                    loadCollection();
+                    return;
+                }
+
+                if (data.done) {
+                    evtSource.close();
+                    bar.style.width = '100%';
+                    btn.textContent = `Done! (${data.found_bpm}/${data.total_tracks} tracks have BPM)`;
+                    fetchingAll = false;
+                    loadCollection();
+                    return;
+                }
+
+                // Update the item in allItems
+                const item = allItems.find(i => i.id === data.rid);
+                if (item) {
+                    item.tracks = data.tracks;
+                }
+
+                const pct = Math.round(data.release / data.total * 100);
+                bar.style.width = `${pct}%`;
+                btn.textContent = `Fetching... ${data.release}/${data.total} releases (${data.found_bpm} BPMs found)`;
+
+                // Re-render every 10 releases to show progress without thrashing
+                if (data.release % 10 === 0) {
+                    renderPage();
+                }
+            };
+
+            evtSource.onerror = () => {
+                evtSource.close();
+                btn.textContent = 'Retry';
+                btn.disabled = false;
+                fetchingAll = false;
+            };
+        }
+
+        function toggleSort(field) {
+            if (sortField === field) {
+                sortDir = sortDir === 'asc' ? 'desc' : 'asc';
+            } else {
+                sortField = field;
+                sortDir = field === 'bpm' || field === 'year' ? 'desc' : 'asc';
+            }
+            currentPage = 1;
+            renderPage();
+        }
+
+        function changePerPage() {
+            perPage = parseInt(document.getElementById('perPageSelect').value);
+            currentPage = 1;
+            renderPage();
+        }
+
+        function changePage(delta) {
+            const newPage = currentPage + delta;
+            if (newPage >= 1 && newPage <= getTotalPages()) {
+                currentPage = newPage;
+                renderPage();
+            }
+        }
+
+        // --- Selection ---
+        function toggleTrackSelection(releaseId, trackIdx) {
+            const key = `${releaseId}:${trackIdx}`;
+            if (selectedTracks.has(key)) {
+                selectedTracks.delete(key);
+            } else {
+                selectedTracks.add(key);
+            }
+            updateSelectionCount();
+        }
+
+        function toggleReleaseSelection(releaseId) {
+            const item = allItems.find(i => i.id === releaseId);
+            if (!item || !item.tracks) return;
+
+            const allSelected = isReleaseFullySelected(item);
+            item.tracks.forEach((_, tIdx) => {
+                const key = `${releaseId}:${tIdx}`;
+                if (allSelected) {
+                    selectedTracks.delete(key);
+                } else {
+                    selectedTracks.add(key);
+                }
+            });
+            updateSelectionCount();
+            renderPage();
+        }
+
+        function isReleaseFullySelected(item) {
+            if (!item.tracks || item.tracks.length === 0) return false;
+            return item.tracks.every((_, tIdx) => selectedTracks.has(`${item.id}:${tIdx}`));
+        }
+
+        function isReleasePartiallySelected(item) {
+            if (!item.tracks || item.tracks.length === 0) return false;
+            return item.tracks.some((_, tIdx) => selectedTracks.has(`${item.id}:${tIdx}`));
+        }
+
+        function selectAllTracks() {
+            for (const item of allItems) {
+                if (item.tracks) {
+                    item.tracks.forEach((_, tIdx) => {
+                        selectedTracks.add(`${item.id}:${tIdx}`);
+                    });
+                }
+            }
+            updateSelectionCount();
+            renderPage();
+        }
+
+        function deselectAllTracks() {
+            selectedTracks.clear();
+            updateSelectionCount();
+            renderPage();
+        }
+
+        function updateSelectionCount() {
+            document.getElementById('selectedCount').textContent = `${selectedTracks.size} selected`;
+        }
+
+        // --- Export ---
+        function toggleExportMenu() {
+            const menu = document.getElementById('exportMenu');
+            menu.classList.toggle('open');
+        }
+
+        // Close export menu on outside click
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.export-dropdown')) {
+                document.getElementById('exportMenu').classList.remove('open');
+            }
+        });
+
+        function getSelectedTrackData() {
+            // Use the current table sort order
+            const sorted = getSortedItems();
+            const data = [];
+
+            for (const item of sorted) {
+                if (!item.tracks) continue;
+                item.tracks.forEach((track, tIdx) => {
+                    const key = `${item.id}:${tIdx}`;
+                    if (!selectedTracks.has(key)) return;
+                    data.push({
+                        artist: track.artist || item.artist,
+                        album: item.title,
+                        position: track.position,
+                        title: track.title,
+                        duration: track.duration || '',
+                        bpm: track.bpm,
+                        year: item.year || '',
+                        format: item.formats,
+                        genres: (item.genres || []).join(', '),
+                    });
+                });
+            }
+            return data;
+        }
+
+        function exportAs(format) {
+            document.getElementById('exportMenu').classList.remove('open');
+            const data = getSelectedTrackData();
+            if (data.length === 0) {
+                alert('No tracks selected');
+                return;
+            }
+
+            let content, filename, mime;
+
+            if (format === 'csv') {
+                const headers = ['Artist', 'Album', 'Position', 'Title', 'Duration', 'BPM', 'Year', 'Format', 'Genres'];
+                const csvEscape = (val) => {
+                    const str = String(val ?? '');
+                    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
+                        return '"' + str.replace(/"/g, '""') + '"';
+                    }
+                    return str;
+                };
+                const rows = [headers.join(',')];
+                for (const d of data) {
+                    rows.push([d.artist, d.album, d.position, d.title, d.duration, d.bpm ?? '', d.year, d.format, d.genres].map(csvEscape).join(','));
+                }
+                content = rows.join('\n');
+                filename = 'collection_export.csv';
+                mime = 'text/csv';
+            } else if (format === 'json') {
+                content = JSON.stringify(data, null, 2);
+                filename = 'collection_export.json';
+                mime = 'application/json';
+            } else if (format === 'pdf') {
+                exportPdf(data);
+                return;
+            } else {
+                const lines = data.map(d =>
+                    `${d.artist} - ${d.title} (${d.album}) [${d.position}] ${d.duration} | BPM: ${d.bpm ?? 'N/A'}`
+                );
+                content = lines.join('\n');
+                filename = 'collection_export.txt';
+                mime = 'text/plain';
+            }
+
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        function exportPdf(data) {
+            // Build HTML table for print
+            let html = `<!DOCTYPE html><html><head><meta charset="UTF-8">
+            <title>Collection Export</title>
+            <style>
+                body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; padding: 24px; color: #222; }
+                h1 { font-size: 1.4rem; margin-bottom: 4px; }
+                .subtitle { color: #888; font-size: 0.85rem; margin-bottom: 20px; }
+                table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+                th { text-align: left; padding: 8px 10px; border-bottom: 2px solid #333; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px; color: #666; }
+                td { padding: 6px 10px; border-bottom: 1px solid #ddd; }
+                tr:nth-child(even) { background: #f8f8f8; }
+                .bpm { font-weight: 700; color: #1db954; text-align: center; font-size: 1rem; }
+                .bpm.na { color: #aaa; font-weight: 400; font-size: 0.8rem; }
+                @media print { body { padding: 0; } }
+            </style></head><body>
+            <h1>My Collection</h1>
+            <p class="subtitle">${data.length} tracks exported on ${new Date().toLocaleDateString()}</p>
+            <table>
+                <thead><tr>
+                    <th>Artist</th><th>Album</th><th>#</th><th>Title</th><th>Dur.</th><th>BPM</th><th>Year</th><th>Genre</th>
+                </tr></thead><tbody>`;
+
+            for (const d of data) {
+                html += `<tr>
+                    <td>${esc(d.artist)}</td>
+                    <td>${esc(d.album)}</td>
+                    <td>${esc(d.position)}</td>
+                    <td>${esc(d.title)}</td>
+                    <td>${esc(d.duration)}</td>
+                    <td class="bpm ${d.bpm == null ? 'na' : ''}">${d.bpm ?? 'N/A'}</td>
+                    <td>${esc(String(d.year))}</td>
+                    <td>${esc(d.genres)}</td>
+                </tr>`;
+            }
+
+            html += `</tbody></table></body></html>`;
+
+            const w = window.open('', '_blank');
+            w.document.write(html);
+            w.document.close();
+            w.onload = () => { w.print(); };
+        }
+
+        function shareVia(method) {
+            document.getElementById('exportMenu').classList.remove('open');
+            const data = getSelectedTrackData();
+            if (data.length === 0) {
+                alert('No tracks selected');
+                return;
+            }
+
+            const lines = data.map(d =>
+                `${d.artist} - ${d.title} (${d.album}) | BPM: ${d.bpm ?? 'N/A'}`
+            );
+            const body = `My Collection (${data.length} tracks)\n\n` + lines.join('\n');
+
+            if (method === 'email') {
+                const subject = encodeURIComponent(`My Record Collection - ${data.length} tracks`);
+                const mailBody = encodeURIComponent(body);
+                window.open(`mailto:?subject=${subject}&body=${mailBody}`);
+            } else if (method === 'whatsapp') {
+                const waBody = encodeURIComponent(body);
+                window.open(`https://wa.me/?text=${waBody}`);
+            }
+        }
+
+        function esc(text) {
+            const div = document.createElement('div');
+            div.textContent = text || '';
+            return div.innerHTML;
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text || '';
+            return div.innerHTML;
+        }
+
+        loadCollection();
+    </script>
+</body>
+</html>
