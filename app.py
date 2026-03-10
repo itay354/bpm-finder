@@ -1,6 +1,7 @@
 from flask import Flask, render_template, request, jsonify, Response
 from dotenv import load_dotenv
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from supabase import create_client
 import requests
 import json
 import time
@@ -18,31 +19,30 @@ DISCOGS_HEADERS = {
     "Authorization": f"Discogs token={DISCOGS_TOKEN}",
     "User-Agent": "BPMFinder/1.0",
 }
-CACHE_FILE = os.path.join(os.path.dirname(__file__), "collection_cache.json")
 
-
-import threading
-
-_cache_lock = threading.Lock()
+# Supabase client
+supabase = create_client(os.getenv("SUPABASE_URL"), os.getenv("SUPABASE_KEY"))
 
 
 def load_cache():
+    """Load entire cache from Supabase into a dict keyed by release_id."""
     try:
-        if os.path.exists(CACHE_FILE):
-            with open(CACHE_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
-    except (json.JSONDecodeError, IOError):
+        resp = supabase.table("bpm_cache").select("release_id, tracks").execute()
+        return {row["release_id"]: {"tracks": row["tracks"]} for row in resp.data}
+    except Exception:
+        return {}
+
+
+def save_cache_entry(release_id, tracks):
+    """Upsert a single release's tracks into Supabase."""
+    try:
+        supabase.table("bpm_cache").upsert({
+            "release_id": release_id,
+            "tracks": tracks,
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        }).execute()
+    except Exception:
         pass
-    return {}
-
-
-def save_cache(cache):
-    with _cache_lock:
-        try:
-            with open(CACHE_FILE, "w", encoding="utf-8") as f:
-                json.dump(cache, f, ensure_ascii=False, indent=2)
-        except IOError:
-            pass
 
 
 def discogs_get(url, params=None):
@@ -173,10 +173,7 @@ def api_release_tracks(release_id):
             "bpm": None,
         })
 
-    if release_id not in cache:
-        cache[release_id] = {}
-    cache[release_id]["tracks"] = tracks
-    save_cache(cache)
+    save_cache_entry(release_id, tracks)
 
     return jsonify({"tracks": tracks})
 
@@ -301,6 +298,8 @@ def api_bpm_batch():
         return item.get("release_id"), item.get("track_idx"), bpm
 
     if to_fetch:
+        # Group by release_id to save per-release
+        updated_releases = {}
         with ThreadPoolExecutor(max_workers=10) as executor:
             futures = [executor.submit(fetch_one, item) for item in to_fetch]
             for future in as_completed(futures):
@@ -315,8 +314,10 @@ def api_bpm_batch():
                     tracks = cache[rid_str]["tracks"]
                     if track_idx < len(tracks):
                         tracks[track_idx]["bpm"] = bpm
+                        updated_releases[rid_str] = tracks
 
-        save_cache(cache)
+        for rid_str, tracks in updated_releases.items():
+            save_cache_entry(rid_str, tracks)
 
     return jsonify(results)
 
@@ -376,9 +377,6 @@ def api_fetch_all():
                             "artist": r_artist,
                             "bpm": None,
                         })
-                    if rid not in cache:
-                        cache[rid] = {}
-                    cache[rid]["tracks"] = tracks
                 else:
                     tracks = cache.get(rid, {}).get("tracks", [])
 
@@ -397,15 +395,13 @@ def api_fetch_all():
                         idx, bpm = future.result()
                         tracks[idx]["bpm"] = bpm
 
-                cache.setdefault(rid, {})["tracks"] = tracks
-
             # Count stats
             for t in tracks:
                 total_tracks += 1
                 if t.get("bpm") is not None:
                     found_bpm += 1
 
-            save_cache(cache)
+            save_cache_entry(rid, tracks)
 
             # Send progress
             msg = {
